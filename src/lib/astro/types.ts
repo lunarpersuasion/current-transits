@@ -51,6 +51,8 @@ export interface TransitPlanet {
   /** 1–4. */
   pada: number;
   motion: Motion;
+  /** Within the traditional Vedic combustion orb of the Sun. */
+  combust: boolean;
 }
 
 export interface TransitAspect {
@@ -76,7 +78,7 @@ export interface PlanetAspects {
 export interface TransitSnapshot {
   engine: EngineInfo;
   settings: { zodiac: "sidereal"; ayanamsha: "lahiri"; nodes: "true" };
-  /** The instant of calculation, ISO 8601 in UT, taken from the server clock. */
+  /** Instant of calculation in UT: the server clock, or 12:00 UT on a selected date. */
   utc: string;
   julianDayUT: number;
   ayanamshaDegrees: number;

@@ -72,11 +72,11 @@ export function TransitChart({ snapshot }: { snapshot: TransitSnapshot }) {
         style={{ gridColumn: "2 / span 2", gridRow: "2 / span 2" }}
         className="flex flex-col items-center justify-center gap-1 p-3 text-center"
       >
-        <p className="font-display text-xl font-normal uppercase sm:text-2xl">Transits</p>
+        <p className="font-display text-xl font-normal uppercase sm:text-2xl">{"\n"}</p>
         <p className="text-xs sm:text-sm">{formatUtDate(snapshot.utc)}</p>
         <p className="text-xs tabular-nums sm:text-sm">{formatUtTime(snapshot.utc)}</p>
         <p className="mt-1 text-[0.65rem] font-medium uppercase tracking-[0.2em] text-muted-foreground sm:text-xs">
-          Rasi · Lahiri
+          {"\n"}
         </p>
       </div>
     </div>
@@ -92,10 +92,10 @@ export function ChartLegend() {
           <span className="font-semibold text-foreground">{PLANET_ABBR[id]}</span> {PLANET_NAMES[id]}
         </span>
       ))}
+      {" ·\u00a0\n"}
+      <span className="font-semibold text-gold-deep">℞</span>{"\u00a0"}Retrograde
       {" · "}
-      <span className="font-semibold text-gold-deep">℞</span> retrograde
-      {" · "}
-      <span className="font-semibold text-gold-deep">S</span> stationary
+      <span className="font-semibold text-gold-deep">S</span>{"\u00a0"}Stationary
     </p>
   );
 }

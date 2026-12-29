@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { aspectedSign, aspectRules, computeAspects } from "@/lib/astro/aspects";
+import { angularSeparation, combustionOrb, isCombust } from "@/lib/astro/combustion";
 import { nakshatraName, PLANET_IDS, signName } from "@/lib/astro/constants";
 import { formatDms, nakshatraOf, signIndex } from "@/lib/astro/derive";
 import { classifyMotion } from "@/lib/astro/motion";
-import { formatUtDate, formatUtStamp, formatUtTime, julianDay } from "@/lib/astro/time";
+import {
+  formatUtDate,
+  formatUtDateShort,
+  formatUtStamp,
+  formatUtTime,
+  julianDay,
+  utcMsForTransitDate,
+} from "@/lib/astro/time";
 
 const sign = (name: string) => {
   for (let i = 0; i < 12; i++) if (signName(i) === name) return i;
@@ -116,6 +124,38 @@ describe("Motion", () => {
   });
 });
 
+describe("Combustion", () => {
+  it("uses the traditional Vedic orb for each planet", () => {
+    expect(combustionOrb("moon", "direct")).toBe(12);
+    expect(combustionOrb("mars", "direct")).toBe(17);
+    expect(combustionOrb("jupiter", "direct")).toBe(11);
+    expect(combustionOrb("saturn", "direct")).toBe(15);
+    expect(combustionOrb("sun", "direct")).toBeNull();
+    expect(combustionOrb("rahu", "retrograde")).toBeNull();
+    expect(combustionOrb("ketu", "retrograde")).toBeNull();
+  });
+
+  it("uses the smaller Mercury and Venus orbs while retrograde", () => {
+    expect(combustionOrb("mercury", "direct")).toBe(14);
+    expect(combustionOrb("mercury", "retrograde")).toBe(12);
+    expect(combustionOrb("venus", "direct")).toBe(10);
+    expect(combustionOrb("venus", "retrograde")).toBe(8);
+  });
+
+  it("measures the shortest angular distance across 0°", () => {
+    expect(angularSeparation(359, 1)).toBe(2);
+    expect(isCombust("mercury", 1, 359, "direct")).toBe(true);
+    expect(isCombust("mercury", 15, 359, "direct")).toBe(false);
+  });
+
+  it("includes the exact orb boundary and excludes the Sun and nodes", () => {
+    expect(isCombust("jupiter", 11, 0, "direct")).toBe(true);
+    expect(isCombust("jupiter", 11.0001, 0, "direct")).toBe(false);
+    expect(isCombust("sun", 0, 0, "direct")).toBe(false);
+    expect(isCombust("rahu", 0, 0, "retrograde")).toBe(false);
+  });
+});
+
 describe("Universal Time", () => {
   it("shows the same UT text whatever the device's time zone", () => {
     const iso = "2026-12-29T21:19:05.000Z";
@@ -129,6 +169,21 @@ describe("Universal Time", () => {
     if (before === undefined) delete process.env["TZ"];
     else process.env["TZ"] = before;
   });
+  it("uses noon UT for a selected calendar date", () => {
+    expect(utcMsForTransitDate("2024-01-01")).toBe(Date.UTC(2024, 0, 1, 12));
+    expect(new Date(utcMsForTransitDate("2024-02-29")).toISOString()).toBe(
+      "2024-02-29T12:00:00.000Z",
+    );
+    expect(formatUtDateShort("2024-02-29T12:00:00.000Z")).toBe("29 Feb 2024");
+  });
+
+  it("rejects invalid dates and dates outside the ephemeris data range", () => {
+    expect(() => utcMsForTransitDate("2023-02-29")).toThrow("Invalid transit date.");
+    expect(() => utcMsForTransitDate("2024-02-30")).toThrow("Invalid transit date.");
+    expect(() => utcMsForTransitDate("1799-12-31")).toThrow("outside the ephemeris data range");
+    expect(() => utcMsForTransitDate("2401-01-01")).toThrow("outside the ephemeris data range");
+  });
+
   it("converts an instant to the Julian Day", () => {
     expect(julianDay(Date.UTC(2024, 0, 1))).toBe(2460310.5);
     expect(julianDay(Date.UTC(2000, 0, 1, 12))).toBe(2451545);

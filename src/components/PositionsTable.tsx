@@ -1,12 +1,22 @@
 import { nakshatraName, PLANET_NAMES, signName } from "@/lib/astro/constants";
 import { formatDms } from "@/lib/astro/derive";
-import { MOTION_LABEL } from "@/lib/astro/motion";
 import type { Motion, TransitSnapshot } from "@/lib/astro/types";
 
-function MotionText({ motion }: { motion: Motion }) {
+function MotionStatus({ motion }: { motion: Motion }) {
+  if (motion === "direct") return null;
+  const label = motion === "retrograde" ? "Retrograde" : "Stationary";
   return (
-    <span className={motion === "direct" ? "text-muted-foreground" : "font-semibold text-gold-deep"}>
-      {MOTION_LABEL[motion]}
+    <span className="font-semibold text-gold-deep" aria-label={label} title={label}>
+      {motion === "retrograde" ? "Rx" : "S"}
+    </span>
+  );
+}
+
+function CombustStatus({ combust }: { combust: boolean }) {
+  if (!combust) return null;
+  return (
+    <span className="font-semibold text-gold-deep" aria-label="Combust" title="Combust">
+      C
     </span>
   );
 }
@@ -20,22 +30,36 @@ export function PositionsTable({ snapshot }: { snapshot: TransitSnapshot }) {
           <thead>
             <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
               <th scope="col" className="px-4 py-3 font-medium">Planet</th>
+              <th
+                scope="col"
+                className="w-14 px-2 py-3 text-center font-medium"
+                aria-label="Retrograde or stationary"
+              >
+                Rx / S
+              </th>
+              <th
+                scope="col"
+                className="w-10 px-2 py-3 text-center font-medium"
+                aria-label="Combust"
+              >
+                C
+              </th>
               <th scope="col" className="px-4 py-3 font-medium">Zodiac Sign</th>
               <th scope="col" className="px-4 py-3 font-medium">Exact Degree</th>
               <th scope="col" className="px-4 py-3 font-medium">Nakshatra</th>
               <th scope="col" className="px-4 py-3 font-medium">Pada</th>
-              <th scope="col" className="px-4 py-3 font-medium">Motion</th>
             </tr>
           </thead>
           <tbody>
             {snapshot.planets.map((p) => (
               <tr key={p.id} className="border-b border-border last:border-b-0">
                 <th scope="row" className="px-4 py-3 font-semibold">{PLANET_NAMES[p.id]}</th>
+                <td className="px-2 py-3 text-center"><MotionStatus motion={p.motion} /></td>
+                <td className="px-2 py-3 text-center"><CombustStatus combust={p.combust} /></td>
                 <td className="px-4 py-3">{signName(p.sign)}</td>
                 <td className="px-4 py-3 tabular-nums">{formatDms(p.degreeInSign)}</td>
                 <td className="px-4 py-3">{nakshatraName(p.nakshatra)}</td>
                 <td className="px-4 py-3 tabular-nums">{p.pada}</td>
-                <td className="px-4 py-3"><MotionText motion={p.motion} /></td>
               </tr>
             ))}
           </tbody>
@@ -47,7 +71,10 @@ export function PositionsTable({ snapshot }: { snapshot: TransitSnapshot }) {
           <li key={p.id} className="px-4 py-3">
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-semibold">{PLANET_NAMES[p.id]}</p>
-              <p className="text-sm"><MotionText motion={p.motion} /></p>
+              <div className="flex min-w-10 items-baseline justify-end gap-2 text-sm">
+                <MotionStatus motion={p.motion} />
+                <CombustStatus combust={p.combust} />
+              </div>
             </div>
             <p className="mt-0.5">
               {signName(p.sign)} <span className="tabular-nums">{formatDms(p.degreeInSign)}</span>

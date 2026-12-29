@@ -7,12 +7,13 @@ import { useState } from "react";
 import { AspectsList } from "@/components/AspectsList";
 import { PositionsTable } from "@/components/PositionsTable";
 import { ChartLegend, TransitChart } from "@/components/TransitChart";
+import { TransitDatePicker } from "@/components/TransitDatePicker";
 import { Button } from "@/components/ui/button";
 import { formatDms } from "@/lib/astro/derive";
 import { formatUtDate, formatUtStamp, formatUtTime } from "@/lib/astro/time";
 import type { TransitSnapshot } from "@/lib/astro/types";
 import { SOURCE_CODE_URL } from "@/lib/site";
-import { getCurrentTransits } from "@/lib/transits.functions";
+import { getCurrentTransits, getTransitsForDate } from "@/lib/transits.functions";
 
 const TITLE = "Current Transits — Lunar Persuasion";
 const DESCRIPTION =
@@ -94,23 +95,30 @@ function CurrentTransits() {
   const opened = Route.useLoaderData();
   // One snapshot feeds the timestamp, the chart, the table and the aspects.
   const [refreshed, setRefreshed] = useState<TransitSnapshot | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const snapshot = refreshed ?? opened;
 
   const fetchTransits = useServerFn(getCurrentTransits);
-  const refresh = useMutation({
-    mutationFn: () => fetchTransits(),
-    onSuccess: setRefreshed,
+  const fetchTransitsForDate = useServerFn(getTransitsForDate);
+  const loadTransits = useMutation({
+    mutationFn: (date: string | null) =>
+      date === null ? fetchTransits() : fetchTransitsForDate({ data: date }),
+    onSuccess: (data, date) => {
+      setRefreshed(data);
+      setSelectedDate(date);
+    },
   });
-  const busy = refresh.isPending;
+  const busy = loadTransits.isPending;
+  const failed = loadTransits.isError;
 
   return (
     <div className="min-h-screen">
       <main className="mx-auto max-w-5xl px-5 pb-16 pt-10 sm:pt-16">
         <header className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            Lunar Persuasion
+            FOLLOW THE STARS
           </p>
-          <h1 className="mt-3 text-4xl sm:text-5xl">Current Transits</h1>
+          <h1 className="mt-3 text-4xl sm:text-5xl">TRANSITS IN THE SKY</h1>
           <p className="mt-5 text-lg leading-relaxed text-muted-foreground">
             Explore the current planetary positions in the sidereal zodiac, calculated using Lahiri
             ayanamsha. View the planetary placements, nakshatras, and traditional Vedic aspects
@@ -120,58 +128,72 @@ function CurrentTransits() {
 
         <section
           aria-label="Time of calculation"
-          className="mt-10 grid gap-5 border border-border bg-card p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6"
+          className="mt-8 grid gap-3 border border-border bg-card px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
         >
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
               Universal Time
             </p>
-            <p className="mt-1 font-display text-2xl uppercase tracking-wide sm:text-3xl" data-testid="ut-date">
-              {formatUtDate(snapshot.utc)}
-            </p>
-            <p className="mt-1 text-xl tabular-nums" data-testid="ut-time">
-              {formatUtTime(snapshot.utc)}
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground" data-testid="last-updated">
-              Last updated {formatUtStamp(snapshot.utc)}
-            </p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <p className="font-display text-lg uppercase tracking-wide" data-testid="ut-date">
+                {formatUtDate(snapshot.utc)}
+              </p>
+              <p className="text-sm tabular-nums text-muted-foreground" data-testid="ut-time">
+                {formatUtTime(snapshot.utc)}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-col items-start gap-2 sm:items-end">
-            <Button size="lg" onClick={() => refresh.mutate()} disabled={busy} aria-busy={busy}>
+          <div className="flex flex-wrap items-start gap-2">
+            <Button size="sm" onClick={() => loadTransits.mutate(null)} disabled={busy} aria-busy={busy}>
               {busy ? (
                 <Loader2 aria-hidden="true" className="animate-spin" />
               ) : (
                 <RefreshCw aria-hidden="true" />
               )}
-              Refresh Transits
+              Refresh
             </Button>
-            <p role="status" className="min-h-5 text-sm text-muted-foreground">
-              {busy ? "Calculating current positions…" : ""}
-            </p>
+            <TransitDatePicker
+              value={selectedDate}
+              onSelect={(date) => loadTransits.mutate(date)}
+              disabled={busy}
+            />
           </div>
-          {refresh.isError && !busy ? (
+            <p role="status" className={busy ? "text-xs text-muted-foreground sm:col-span-2" : "sr-only"}>
+              {busy
+                ? loadTransits.variables
+                  ? "Calculating selected date…"
+                  : "Calculating current positions…"
+                : ""}
+            </p>
+          {failed && !busy ? (
             <p
               role="alert"
               className="border border-destructive px-4 py-3 text-sm text-destructive sm:col-span-2"
             >
-              The positions could not be recalculated. Everything below is from{" "}
-              {formatUtStamp(snapshot.utc)} and is not current. Please try Refresh Transits again.
+              The positions could not be recalculated. Everything below is still from{" "}
+              {formatUtStamp(snapshot.utc)}. Please try again.
             </p>
           ) : null}
         </section>
 
         <div
           aria-busy={busy}
-          className={`space-y-14 pt-14 transition-opacity ${busy ? "opacity-50" : ""}`}
+          className={`space-y-10 pt-8 transition-opacity ${busy ? "opacity-50" : ""}`}
         >
-          <section aria-labelledby="chart-heading">
-            <SectionHeading id="chart-heading">South Indian Transit Chart</SectionHeading>
+          <section aria-label="Transit chart">
             <TransitChart snapshot={snapshot} />
             <ChartLegend />
           </section>
 
           <section aria-labelledby="positions-heading">
             <SectionHeading id="positions-heading">Planetary Positions</SectionHeading>
+            <p className="-mt-2 mb-4 text-xs text-muted-foreground">
+              <span className="font-semibold text-gold-deep">Rx</span> Retrograde
+              {" · "}
+              <span className="font-semibold text-gold-deep">C</span> Combust
+              {" · "}
+              <span className="font-semibold text-gold-deep">S</span> Stationary
+            </p>
             <PositionsTable snapshot={snapshot} />
             <p className="mt-3 text-sm text-muted-foreground">
               Sidereal zodiac · Lahiri ayanamsha{" "}
@@ -182,7 +204,7 @@ function CurrentTransits() {
 
           <section aria-labelledby="aspects-heading">
             <SectionHeading id="aspects-heading">Current Planetary Aspects</SectionHeading>
-            <p className="mb-5 max-w-2xl text-muted-foreground">
+            <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
               Graha Drishti, counted by whole signs from the sign each planet occupies. Planets in
               a receiving sign are named beneath it.
             </p>
